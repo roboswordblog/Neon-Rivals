@@ -18,3 +18,13 @@ class DQN(nn.Module):
 
     def forward(self, state):
         return self.network(state)
+
+
+model = DQN(input_size=100)
+
+state = torch.rand(1, 100)
+
+q_values = model(state)
+
+print(q_values)
+print("Best action:", torch.argmax(q_values).item())
