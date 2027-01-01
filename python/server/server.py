@@ -1,36 +1,63 @@
 
 import asyncio
 import json
+import random
+import time
 import websockets
+
+
+ACTIONS = ["left", "right", "stop", "jump"]
 
 
 async def handler(websocket):
     print("Godot connected!")
 
-    async for message in websocket:
-        data = json.loads(message)
+    last_action_time = 0
 
-        if data["type"] == "game_state":
+    async for message in websocket:
+        try:
+            data = json.loads(message)
+
+            if data.get("type") != "game_state":
+                continue
 
             blocks = data["blocks"]
             players = data["players"]
 
-            print("\n--- GAME STATE ---")
+            current_time = time.monotonic()
 
-            print("Total blocks:", len(blocks))
+            if current_time - last_action_time >= 0.5:
 
-            print("\nBlock coordinates:")
-            for block in blocks:
-                print(f"X: {block['x']}, Y: {block['y']}")
+                nova_action = random.choice(ACTIONS)
+                havoc_action = random.choice(ACTIONS)
 
-            print("\nPlayer positions:")
+                response = {
+                    "type": "action",
+                    "players": {
+                        "nova": nova_action,
+                        "havoc": havoc_action
+                    }
+                }
 
-            for name, position in players.items():
-                print(
-                    f"{name}: "
-                    f"X={position['x']}, "
-                    f"Y={position['y']}"
-                )
+                await websocket.send(json.dumps(response))
+
+                last_action_time = current_time
+
+                print("\n--- GAME STATE ---")
+                print("Map tiles:", len(blocks))
+
+                for name, position in players.items():
+                    print(
+                        f"{name}: "
+                        f"X={position['x']:.1f}, "
+                        f"Y={position['y']:.1f}"
+                    )
+
+                print("Nova action:", nova_action)
+                print("Havoc action:", havoc_action)
+
+        except (json.JSONDecodeError, KeyError, TypeError) as error:
+            print("Invalid game state:", error)
 
 
 async def main():
@@ -39,7 +66,7 @@ async def main():
         "127.0.0.1",
         8765
     ):
-        print("WebSocket server started!")
+        print("RL Python server started!")
         await asyncio.Future()
 
 
