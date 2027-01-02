@@ -12,53 +12,33 @@ ACTIONS = ["left", "right", "stop", "jump"]
 async def handler(websocket):
     print("Godot connected!")
 
-    last_action_time = 0
-
     async for message in websocket:
-        try:
-            data = json.loads(message)
+        data = json.loads(message)
 
-            if data.get("type") != "game_state":
-                continue
+        if data.get("type") != "game_state":
+            continue
 
-            blocks = data["blocks"]
-            players = data["players"]
+        blocks = data["blocks"]
+        players = data["players"]
 
-            current_time = time.monotonic()
+        state = encode_state(
+            blocks,
+            players["nova"],
+            players["havoc"],
+            players["player"]
+        )
 
-            if current_time - last_action_time >= 0.5:
+        action_index = select_action(state)
+        action = ACTIONS[action_index]
 
-                nova_action = random.choice(ACTIONS)
-                havoc_action = random.choice(ACTIONS)
+        response = {
+            "type": "action",
+            "players": {
+                "nova": action
+            }
+        }
 
-                response = {
-                    "type": "action",
-                    "players": {
-                        "nova": nova_action,
-                        "havoc": havoc_action
-                    }
-                }
-
-                await websocket.send(json.dumps(response))
-
-                last_action_time = current_time
-
-                print("\n--- GAME STATE ---")
-                print("Map tiles:", len(blocks))
-
-                for name, position in players.items():
-                    print(
-                        f"{name}: "
-                        f"X={position['x']:.1f}, "
-                        f"Y={position['y']:.1f}"
-                    )
-
-                print("Nova action:", nova_action)
-                print("Havoc action:", havoc_action)
-
-        except (json.JSONDecodeError, KeyError, TypeError) as error:
-            print("Invalid game state:", error)
-
+        await websocket.send(json.dumps(response))
 
 async def main():
     async with websockets.serve(
